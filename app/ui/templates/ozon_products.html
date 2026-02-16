@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Товары на Ozon — StripMag → Ozon{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Товары на Ozon</h1>
+</div>
+
+<!-- Actions -->
+<div class="actions-bar">
+  <div style="display:flex; align-items:center; gap:8px;">
+    <button class="btn btn--primary" onclick="fetchFromOzon()">Загрузить из Ozon</button>
+    <input type="number" id="fetchLimit" min="1" placeholder="Лимит (все)"
+           style="width:120px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:14px; background:var(--surface); color:var(--text);"
+           title="Кол-во товаров для загрузки из Ozon (пусто = все)">
+  </div>
+</div>
+
+<div id="fetchResult" class="result-msg" style="display:none;"></div>
+
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="card">
+    <div class="card__title">Всего на Ozon</div>
+    <div class="card__value">{{ total }}</div>
+  </div>
+  <div class="card">
+    <div class="card__title">Активных</div>
+    <div class="card__value" style="color:var(--green);">{{ active }}</div>
+  </div>
+  <div class="card">
+    <div class="card__title">На модерации</div>
+    <div class="card__value" style="color:var(--yellow);">{{ moderation }}</div>
+  </div>
+  <div class="card">
+    <div class="card__title">Связано с локальными</div>
+    <div class="card__value" style="color:var(--accent);">{{ linked }}</div>
+  </div>
+</div>
+
+<!-- Product table -->
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Ozon ID</th>
+        <th>Offer ID</th>
+        <th>Название</th>
+        <th>Цена</th>
+        <th>Остаток</th>
+        <th>Статус</th>
+        <th>Фото</th>
+        <th>Связь</th>
+        <th>Обновлено</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in products %}
+      <tr>
+        <td>{{ p.ozon_product_id or '—' }}</td>
+        <td style="font-family:monospace; font-size:0.8rem;">{{ p.offer_id or '—' }}</td>
+        <td style="max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"
+            title="{{ p.ozon_name or '' }}">
+          {{ (p.ozon_name or '—')[:60] }}
+        </td>
+        <td>{{ p.ozon_price or '—' }}</td>
+        <td>{{ p.ozon_stock if p.ozon_stock is not none else '—' }}</td>
+        <td>
+          {% if p.status == 'price_sent' or p.status == 'processed' or p.status == 'active' %}
+            <span class="badge badge--green">{{ p.status }}</span>
+          {% elif p.status == 'moderation' or p.status == 'moderating' %}
+            <span class="badge badge--yellow">{{ p.status }}</span>
+          {% elif p.status == 'failed' or p.status == 'rejected' %}
+            <span class="badge badge--red">{{ p.status }}</span>
+          {% elif p.status == 'not_synced' %}
+            <span class="badge badge--gray">{{ p.status }}</span>
+          {% else %}
+            <span class="badge badge--blue">{{ p.status }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if p.ozon_images %}
+            <div class="images-row">
+              {% for img in (p.ozon_images or [])[:2] %}
+                {% if img %}
+                <img src="{{ img }}" alt="" loading="lazy" style="width:36px; height:36px;">
+                {% endif %}
+              {% endfor %}
+              {% if (p.ozon_images or [])|length > 2 %}
+                <span style="color:var(--text-muted); font-size:0.75rem; align-self:center;">+{{ (p.ozon_images|length) - 2 }}</span>
+              {% endif %}
+            </div>
+          {% else %}
+            —
+          {% endif %}
+        </td>
+        <td>
+          {% if p.product_id %}
+            <a href="/product/{{ p.product_id }}" class="badge badge--green">Связан</a>
+          {% else %}
+            <span class="badge badge--gray">Нет</span>
+          {% endif %}
+        </td>
+        <td style="font-size:0.8rem; color:var(--text-muted);">
+          {{ p.last_sync_at.strftime('%d.%m %H:%M') if p.last_sync_at else '—' }}
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="9" class="table__empty">
+          Нет загруженных товаров. Нажмите «Загрузить из Ozon» чтобы подтянуть товары из вашего кабинета.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<div class="pagination">
+  {% if page > 1 %}
+    <a href="?page={{ page - 1 }}" class="btn btn--ghost btn--sm">&laquo; Назад</a>
+  {% endif %}
+  <span class="pagination__info">Стр. {{ page }} / {{ total_pages }} ({{ total }} товаров)</span>
+  {% if page < total_pages %}
+    <a href="?page={{ page + 1 }}" class="btn btn--ghost btn--sm">Далее &raquo;</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function fetchFromOzon() {
+  const el = document.getElementById('fetchResult');
+  el.className = 'result-msg result-msg--ok';
+  el.textContent = 'Запуск загрузки из Ozon...';
+  el.style.display = '';
+
+  const limitVal = document.getElementById('fetchLimit').value;
+  const qs = limitVal ? '?limit=' + parseInt(limitVal) : '';
+
+  try {
+    const res = await fetch('/api/ozon/fetch-products' + qs, { method: 'POST' });
+    const data = await res.json();
+    el.textContent = data.message || JSON.stringify(data);
+    setTimeout(() => location.reload(), 5000);
+  } catch (e) {
+    el.className = 'result-msg result-msg--err';
+    el.textContent = 'Ошибка: ' + e.message;
+  }
+}
+
+// Auto-refresh if a fetch task is running
+(function() {
+  const hasRunning = document.querySelector('.badge--yellow');
+  if (hasRunning) {
+    setTimeout(() => location.reload(), 5000);
+  }
+})();
+</script>
+{% endblock %}

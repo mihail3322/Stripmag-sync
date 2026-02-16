@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name[:60] }} — StripMag → Ozon{% endblock %}
+
+{% block content %}
+<a href="/products" class="btn btn--ghost btn--sm">&larr; Назад к списку</a>
+
+<div class="page-header" style="margin-top:16px;">
+  <h1>{{ p.name[:100] }}</h1>
+</div>
+
+<div class="detail-grid">
+  <!-- Left: StripMag data -->
+  <div class="detail-card">
+    <h3>StripMag</h3>
+
+    <table style="width:100%; font-size:0.85rem;">
+      <tr><td style="color:var(--text-muted); width:140px;">StripMag ID</td><td>{{ p.stripmag_id }}</td></tr>
+      <tr><td style="color:var(--text-muted);">Категория</td><td>{{ p.category_name or '—' }}</td></tr>
+      <tr><td style="color:var(--text-muted);">Бренд</td><td>{{ p.brand or '—' }}</td></tr>
+      <tr><td style="color:var(--text-muted);">Цена</td><td>{{ '%.0f'|format(p.price) if p.price else '—' }} &#8381;</td></tr>
+      <tr><td style="color:var(--text-muted);">Старая цена</td><td>{{ '%.0f'|format(p.old_price) if p.old_price else '—' }} &#8381;</td></tr>
+      <tr><td style="color:var(--text-muted);">Остаток</td><td>{{ p.stock_quantity }}</td></tr>
+      <tr><td style="color:var(--text-muted);">Штрихкод</td><td>{{ p.barcode or '—' }}</td></tr>
+      <tr><td style="color:var(--text-muted);">Активен</td><td>{{ 'Да' if p.is_active else 'Нет' }}</td></tr>
+      <tr><td style="color:var(--text-muted);">Спарсен</td><td>{{ p.scraped_at.strftime('%d.%m.%Y %H:%M') if p.scraped_at else '—' }}</td></tr>
+    </table>
+
+    {% if p.images %}
+    <div style="margin-top:16px;">
+      <div style="color:var(--text-muted); font-size:0.8rem; margin-bottom:8px;">Изображения</div>
+      <div class="images-row">
+        {% for img in p.images %}
+        <img src="{{ img }}" alt="">
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if p.description %}
+    <div style="margin-top:16px;">
+      <div style="color:var(--text-muted); font-size:0.8rem; margin-bottom:4px;">Описание</div>
+      <p style="font-size:0.85rem; line-height:1.6;">{{ p.description[:2000] }}</p>
+    </div>
+    {% endif %}
+
+    {% if p.attributes %}
+    <div style="margin-top:16px;">
+      <div style="color:var(--text-muted); font-size:0.8rem; margin-bottom:8px;">Характеристики</div>
+      <table style="width:100%; font-size:0.8rem;">
+        {% for key, val in p.attributes.items() %}
+        <tr>
+          <td style="color:var(--text-muted); padding:3px 8px 3px 0; width:40%;">{{ key }}</td>
+          <td style="padding:3px 0;">{{ val }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right: Ozon data -->
+  <div class="detail-card">
+    <h3>Ozon</h3>
+
+    {% if ozon %}
+    <table style="width:100%; font-size:0.85rem;">
+      <tr>
+        <td style="color:var(--text-muted); width:140px;">Ozon Product ID</td>
+        <td>{{ ozon.ozon_product_id or '—' }}</td>
+      </tr>
+      <tr>
+        <td style="color:var(--text-muted);">Offer ID</td>
+        <td>{{ ozon.offer_id or '—' }}</td>
+      </tr>
+      <tr>
+        <td style="color:var(--text-muted);">Статус</td>
+        <td>
+          {% if ozon.status == 'active' %}
+            <span class="badge badge--green">active</span>
+          {% elif ozon.status == 'pending' or ozon.status == 'moderation' %}
+            <span class="badge badge--yellow">{{ ozon.status }}</span>
+          {% elif ozon.status == 'failed' %}
+            <span class="badge badge--red">failed</span>
+          {% else %}
+            <span class="badge badge--gray">{{ ozon.status }}</span>
+          {% endif %}
+        </td>
+      </tr>
+      <tr>
+        <td style="color:var(--text-muted);">Ozon категория</td>
+        <td>{{ ozon.ozon_category_id or '—' }}</td>
+      </tr>
+      <tr>
+        <td style="color:var(--text-muted);">Последняя синхр.</td>
+        <td>{{ ozon.last_sync_at.strftime('%d.%m.%Y %H:%M') if ozon.last_sync_at else '—' }}</td>
+      </tr>
+    </table>
+
+    {% if ozon.last_error %}
+    <div style="margin-top:12px; padding:10px; background:rgba(248,81,73,.1); border-radius:var(--radius); font-size:0.8rem; color:var(--red);">
+      <strong>Ошибка:</strong> {{ ozon.last_error[:500] }}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <p style="color:var(--text-muted); margin:20px 0;">Товар ещё не выгружен на Ozon.</p>
+    <button class="btn btn--primary" onclick="uploadSingle({{ p.id }})">Выгрузить на Ozon</button>
+    <div id="uploadResult" class="result-msg" style="display:none;"></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function uploadSingle(productId) {
+  showResult('uploadResult', 'Выгрузка...', true);
+  try {
+    const res = await fetch('/api/sync/upload', { method: 'POST' });
+    const data = await res.json();
+    showResult('uploadResult', data.message || 'Запущено', true);
+    setTimeout(() => location.reload(), 3000);
+  } catch (e) {
+    showResult('uploadResult', 'Ошибка: ' + e.message, false);
+  }
+}
+</script>
+{% endblock %}

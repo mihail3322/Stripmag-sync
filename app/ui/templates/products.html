@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Товары — StripMag → Ozon{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Товары <span class="badge badge--blue">{{ total }}</span></h1>
+</div>
+
+<!-- Filters -->
+<form class="filters" method="GET" action="/products">
+  <input type="text" name="search" placeholder="Поиск по названию…"
+         value="{{ filter_search }}" class="filters__input">
+
+  <select name="category" class="filters__select">
+    <option value="">Все категории</option>
+    {% for c in categories %}
+    <option value="{{ c }}" {% if c == filter_category %}selected{% endif %}>{{ c }}</option>
+    {% endfor %}
+  </select>
+
+  <button type="submit" class="btn btn--primary">Фильтр</button>
+  <a href="/products" class="btn btn--ghost">Сбросить</a>
+</form>
+
+<!-- Results info -->
+<div style="font-size:0.85rem; color:var(--text-muted); margin-bottom:12px;">
+  Страница {{ page }} из {{ total_pages }}
+</div>
+
+<!-- Table -->
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Фото</th>
+        <th>Название</th>
+        <th>Цена</th>
+        <th>Категория</th>
+        <th>Остаток</th>
+        <th>Ozon статус</th>
+        <th>Обновлён</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in products %}
+      {% set ozon = ozon_map.get(p.id) %}
+      <tr style="cursor:pointer;" onclick="window.location='/product/{{ p.id }}'">
+        <td>{{ p.stripmag_id }}</td>
+        <td>
+          {% if p.images and p.images|length > 0 %}
+          <img src="{{ p.images[0] }}" alt="" style="width:40px; height:40px; object-fit:cover; border-radius:4px; border:1px solid var(--border);">
+          {% else %}
+          <span style="color:var(--text-muted);">—</span>
+          {% endif %}
+        </td>
+        <td>
+          <a href="/product/{{ p.id }}" class="table__link">{{ p.name[:70] }}{% if p.name|length > 70 %}…{% endif %}</a>
+        </td>
+        <td>{{ '%.0f'|format(p.price) if p.price else '—' }} &#8381;</td>
+        <td>{{ p.category_name or '—' }}</td>
+        <td>{{ p.stock_quantity }}</td>
+        <td>
+          {% if ozon %}
+            {% if ozon.status == 'active' %}
+              <span class="badge badge--green">active</span>
+            {% elif ozon.status == 'pending' or ozon.status == 'moderation' %}
+              <span class="badge badge--yellow">{{ ozon.status }}</span>
+            {% elif ozon.status == 'failed' %}
+              <span class="badge badge--red">failed</span>
+            {% else %}
+              <span class="badge badge--gray">{{ ozon.status }}</span>
+            {% endif %}
+          {% else %}
+            <span class="badge badge--gray">не выгружен</span>
+          {% endif %}
+        </td>
+        <td>{{ p.updated_at.strftime('%d.%m %H:%M') if p.updated_at else '—' }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8" class="table__empty">Товары не найдены. Запустите парсинг StripMag.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<div class="pagination">
+  {% if page > 1 %}
+  <a href="?page={{ page - 1 }}&search={{ filter_search }}&category={{ filter_category }}"
+     class="btn btn--ghost btn--sm">&larr; Назад</a>
+  {% endif %}
+  <span class="pagination__info">{{ page }} / {{ total_pages }}</span>
+  {% if page < total_pages %}
+  <a href="?page={{ page + 1 }}&search={{ filter_search }}&category={{ filter_category }}"
+     class="btn btn--ghost btn--sm">Вперёд &rarr;</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

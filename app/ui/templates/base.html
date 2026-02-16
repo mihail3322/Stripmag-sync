@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}StripMag → Ozon{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav__brand">StripMag → Ozon</div>
+    <div class="nav__links">
+      <a href="/" class="nav__link">Dashboard</a>
+      <a href="/products" class="nav__link">Товары</a>
+      <a href="/ozon-products" class="nav__link">Ozon</a>
+      <a href="/categories" class="nav__link">Категории</a>
+      <a href="/sync" class="nav__link">Синхронизация</a>
+      <a href="/settings" class="nav__link">Настройки</a>
+    </div>
+  </nav>
+  <main class="main">
+    {% block content %}{% endblock %}
+  </main>
+  <script src="/static/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

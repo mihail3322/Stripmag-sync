@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Синхронизация — StripMag → Ozon{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Синхронизация</h1>
+</div>
+
+<!-- Action buttons -->
+<div class="actions-bar">
+  <div style="display:flex; align-items:center; gap:8px;">
+    <button class="btn btn--primary" onclick="launchScrape()">Импорт из XML-фида</button>
+    <input type="number" id="importLimit" min="1" placeholder="Лимит (все)" style="width:120px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:14px;" title="Кол-во товаров для импорта (пусто = все)">
+  </div>
+  <button class="btn btn--success" onclick="launch('upload')">Выгрузить новые на Ozon</button>
+  <button class="btn btn--primary" onclick="launch('prices')">Обновить цены</button>
+  <button class="btn btn--primary" onclick="launch('stocks')">Обновить остатки</button>
+  <button class="btn btn--ghost" onclick="launch('full')">Полная синхронизация</button>
+</div>
+
+<div id="launchResult" class="result-msg" style="display:none;"></div>
+
+<!-- Task history -->
+<div class="table-wrap" style="margin-top:20px;">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Тип</th>
+        <th>Статус</th>
+        <th>Всего</th>
+        <th>Обработано</th>
+        <th>Успешно</th>
+        <th>Ошибки</th>
+        <th>Начало</th>
+        <th>Конец</th>
+        <th>Ошибка</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in tasks %}
+      <tr>
+        <td>{{ t.id }}</td>
+        <td>
+          {% if t.type == 'scrape' %}
+            <span class="badge badge--blue">scrape</span>
+          {% elif t.type == 'upload' %}
+            <span class="badge badge--green">upload</span>
+          {% elif t.type == 'price_update' %}
+            <span class="badge badge--yellow">prices</span>
+          {% elif t.type == 'stock_update' %}
+            <span class="badge badge--orange">stocks</span>
+          {% elif t.type == 'full_sync' %}
+            <span class="badge badge--blue">full</span>
+          {% else %}
+            <span class="badge badge--gray">{{ t.type }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if t.status == 'completed' %}
+            <span class="badge badge--green">{{ t.status }}</span>
+          {% elif t.status == 'running' %}
+            <span class="badge badge--yellow">{{ t.status }} <span class="spinner" style="width:12px;height:12px;border-width:2px;margin-left:4px;"></span></span>
+          {% elif t.status == 'failed' %}
+            <span class="badge badge--red">{{ t.status }}</span>
+          {% else %}
+            <span class="badge badge--gray">{{ t.status }}</span>
+          {% endif %}
+        </td>
+        <td>{{ t.total_items }}</td>
+        <td>{{ t.processed }}</td>
+        <td style="color:var(--green);">{{ t.succeeded }}</td>
+        <td style="color:var(--red);">{{ t.failed_count }}</td>
+        <td>{{ t.started_at.strftime('%d.%m %H:%M:%S') if t.started_at else '—' }}</td>
+        <td>{{ t.finished_at.strftime('%d.%m %H:%M:%S') if t.finished_at else '—' }}</td>
+        <td style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--red);"
+            title="{{ t.error or '' }}">
+          {{ (t.error or '')[:80] }}
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="10" class="table__empty">Задач нет</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function launch(type) {
+  showResult('launchResult', 'Запуск ' + type + '...', true);
+  try {
+    const res = await fetch('/api/sync/' + type, { method: 'POST' });
+    const data = await res.json();
+    showResult('launchResult', data.message || 'Запущено', true);
+    setTimeout(() => location.reload(), 3000);
+  } catch (e) {
+    showResult('launchResult', 'Ошибка: ' + e.message, false);
+  }
+}
+
+async function launchScrape() {
+  const limitVal = document.getElementById('importLimit').value;
+  const qs = limitVal ? '?limit=' + parseInt(limitVal) : '';
+
+  showResult('launchResult', 'Запуск импорта...', true);
+  try {
+    const res = await fetch('/api/sync/scrape' + qs, { method: 'POST' });
+    const data = await res.json();
+    showResult('launchResult', data.message || 'Запущено', true);
+    setTimeout(() => location.reload(), 3000);
+  } catch (e) {
+    showResult('launchResult', 'Ошибка: ' + e.message, false);
+  }
+}
+
+// Auto-refresh if running tasks exist
+(function() {
+  const hasRunning = document.querySelector('.badge--yellow');
+  if (hasRunning && hasRunning.textContent.includes('running')) {
+    setTimeout(() => location.reload(), 5000);
+  }
+})();
+</script>
+{% endblock %}

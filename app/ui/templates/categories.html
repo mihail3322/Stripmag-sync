@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Маппинг категорий — StripMag → Ozon{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Маппинг категорий</h1>
+  <div class="actions-bar">
+    <button class="btn btn--primary" onclick="refreshOzonCategories()">Обновить категории Ozon</button>
+    <button class="btn btn--ghost" onclick="autoMap()">Авто-маппинг</button>
+  </div>
+</div>
+
+<div id="catResult" class="result-msg" style="display:none;"></div>
+
+<div style="font-size:0.85rem; color:var(--text-muted); margin-bottom:16px;">
+  Сопоставьте категории StripMag с категориями Ozon. Не сопоставленные категории подсвечены красным.
+</div>
+
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th style="width:40px;"></th>
+        <th>Категория StripMag</th>
+        <th style="width:40px; text-align:center;">→</th>
+        <th>Категория Ozon</th>
+        <th style="width:100px;"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for cat in sm_cats %}
+      {% set mapped_ozon_id = mapping_dict.get(cat.id) %}
+      <tr id="row-{{ cat.id }}">
+        <td>
+          {% if mapped_ozon_id %}
+          <span class="mapping-status mapping-status--ok" title="Сопоставлено"></span>
+          {% else %}
+          <span class="mapping-status mapping-status--missing" title="Не сопоставлено"></span>
+          {% endif %}
+        </td>
+        <td>
+          <strong>{{ cat.name }}</strong>
+          {% if cat.product_count %}
+          <span style="color:var(--text-muted); font-size:0.8rem;">({{ cat.product_count }})</span>
+          {% endif %}
+        </td>
+        <td style="text-align:center; color:var(--text-muted); font-size:1.2rem;">→</td>
+        <td>
+          <select class="filters__select" id="ozon-{{ cat.id }}" style="width:100%;">
+            <option value="">— не выбрано —</option>
+            {% for oc in ozon_cats %}
+            <option value="{{ oc.ozon_category_id }}"
+              {% if mapped_ozon_id and mapped_ozon_id == oc.ozon_category_id %}selected{% endif %}>
+              {{ oc.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </td>
+        <td>
+          <button class="btn btn--primary btn--sm" onclick="saveMapping({{ cat.id }})">Сохранить</button>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="5" class="table__empty">Категории не найдены. Запустите парсинг StripMag.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function saveMapping(smCatId) {
+  const sel = document.getElementById('ozon-' + smCatId);
+  const ozonCatId = sel.value;
+  if (!ozonCatId) {
+    showResult('catResult', 'Выберите категорию Ozon', false);
+    return;
+  }
+
+  try {
+    const res = await fetch(
+      `/api/categories/mappings?stripmag_category_id=${smCatId}&ozon_category_id=${ozonCatId}`,
+      { method: 'POST' }
+    );
+    const data = await res.json();
+    if (data.ok) {
+      showResult('catResult', 'Маппинг сохранён', true);
+      const row = document.getElementById('row-' + smCatId);
+      const dot = row.querySelector('.mapping-status');
+      if (dot) {
+        dot.className = 'mapping-status mapping-status--ok';
+        dot.title = 'Сопоставлено';
+      }
+    } else {
+      showResult('catResult', 'Ошибка: ' + JSON.stringify(data), false);
+    }
+  } catch (e) {
+    showResult('catResult', 'Ошибка: ' + e.message, false);
+  }
+}
+
+async function refreshOzonCategories() {
+  showResult('catResult', 'Загрузка категорий Ozon...', true);
+  try {
+    const res = await fetch('/api/categories/ozon/refresh', { method: 'POST' });
+    const data = await res.json();
+    showResult('catResult', `Загружено ${data.count || 0} категорий. Обновите страницу.`, true);
+    setTimeout(() => location.reload(), 2000);
+  } catch (e) {
+    showResult('catResult', 'Ошибка: ' + e.message, false);
+  }
+}
+
+async function autoMap() {
+  showResult('catResult', 'Авто-маппинг...', true);
+  try {
+    const res = await fetch('/api/categories/auto-map', { method: 'POST' });
+    const data = await res.json();
+    showResult('catResult', `Сопоставлено: ${data.mapped || 0} из ${data.attempted || 0}. Обновите страницу.`, true);
+    setTimeout(() => location.reload(), 2000);
+  } catch (e) {
+    showResult('catResult', 'Ошибка: ' + e.message, false);
+  }
+}
+</script>
+{% endblock %}

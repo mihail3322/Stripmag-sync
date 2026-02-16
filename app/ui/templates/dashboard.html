@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — StripMag → Ozon{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Dashboard</h1>
+  <div class="actions-bar">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button class="btn btn--primary" onclick="launchScrape()">Импорт из XML-фида</button>
+      <input type="number" id="importLimit" min="1" placeholder="Лимит (все)" style="width:120px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:14px;" title="Кол-во товаров для импорта (пусто = все)">
+    </div>
+    <button class="btn btn--success" onclick="launchSync('upload')">Выгрузить на Ozon</button>
+    <button class="btn btn--primary" onclick="launchSync('full')">Полная синхронизация</button>
+  </div>
+</div>
+
+<div id="syncResult" class="result-msg" style="display:none;"></div>
+
+<!-- Stats cards -->
+<div class="stats-grid">
+  <div class="card">
+    <div class="card__title">Товаров в базе</div>
+    <div class="card__value">{{ total_products }}</div>
+  </div>
+  <div class="card">
+    <div class="card__title">На Ozon</div>
+    <div class="card__value" style="color:var(--accent);">{{ total_ozon }}</div>
+  </div>
+  <div class="card">
+    <div class="card__title">Активных на Ozon</div>
+    <div class="card__value" style="color:var(--green);">{{ active_on_ozon }}</div>
+  </div>
+  <div class="card">
+    <div class="card__title">Ошибки Ozon</div>
+    <div class="card__value" style="color:var(--red);">{{ failed_on_ozon }}</div>
+  </div>
+  <div class="card">
+    <div class="card__title">Ожидает выгрузки</div>
+    <div class="card__value" style="color:var(--yellow);">{{ pending_sync }}</div>
+  </div>
+  <div class="card">
+    <div class="card__title">Категории</div>
+    <div class="card__value">{{ mapped_categories }} / {{ total_categories }}</div>
+  </div>
+</div>
+
+<!-- Quick links -->
+<div style="display:flex; gap:12px; flex-wrap:wrap;">
+  <a href="/products" class="btn btn--ghost">Все товары</a>
+  <a href="/categories" class="btn btn--ghost">Маппинг категорий</a>
+  <a href="/sync" class="btn btn--ghost">История синхронизаций</a>
+  <a href="/settings" class="btn btn--ghost">Настройки</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function launchSync(type) {
+  const el = document.getElementById('syncResult');
+  el.className = 'result-msg result-msg--ok';
+  el.textContent = 'Запуск...';
+  el.style.display = '';
+
+  try {
+    const res = await fetch('/api/sync/' + type, { method: 'POST' });
+    const data = await res.json();
+    el.textContent = data.message || JSON.stringify(data);
+  } catch (e) {
+    el.className = 'result-msg result-msg--err';
+    el.textContent = 'Ошибка: ' + e.message;
+  }
+}
+
+async function launchScrape() {
+  const el = document.getElementById('syncResult');
+  el.className = 'result-msg result-msg--ok';
+  el.textContent = 'Запуск...';
+  el.style.display = '';
+
+  const limitVal = document.getElementById('importLimit').value;
+  const qs = limitVal ? '?limit=' + parseInt(limitVal) : '';
+
+  try {
+    const res = await fetch('/api/sync/scrape' + qs, { method: 'POST' });
+    const data = await res.json();
+    el.textContent = data.message || JSON.stringify(data);
+  } catch (e) {
+    el.className = 'result-msg result-msg--err';
+    el.textContent = 'Ошибка: ' + e.message;
+  }
+}
+</script>
+{% endblock %}

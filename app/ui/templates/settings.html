@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Настройки — StripMag → Ozon{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Настройки</h1>
+</div>
+
+<div class="card" style="max-width:640px;">
+  <h3 style="margin-bottom:16px; font-size:1rem;">Подключения</h3>
+
+  <div class="settings-form">
+    <div class="form-group">
+      <label>Ozon Client ID</label>
+      <input type="text" value="{{ ozon_client_id }}" disabled
+             style="opacity:0.6;" placeholder="Задаётся в .env">
+    </div>
+
+    <div class="form-group">
+      <label>Ozon API Key</label>
+      <input type="password" value="••••••••" disabled
+             style="opacity:0.6;" placeholder="Задаётся в .env">
+    </div>
+
+    <div class="form-group">
+      <label>StripMag XML-фид</label>
+      <input type="text" value="{{ stripmag_feed_url }}" disabled
+             style="opacity:0.6;" placeholder="Задаётся в .env">
+    </div>
+
+    <div class="form-group">
+      <label>Интервал синхронизации (часы)</label>
+      <input type="number" value="{{ sync_interval }}" disabled
+             style="opacity:0.6;">
+    </div>
+
+    <p style="font-size:0.8rem; color:var(--text-muted); margin-top:12px;">
+      Все настройки задаются через файл <code>.env</code> и требуют перезапуска контейнера.
+    </p>
+  </div>
+</div>
+
+<!-- Connection test -->
+<div class="card" style="max-width:640px; margin-top:20px;">
+  <h3 style="margin-bottom:16px; font-size:1rem;">Проверка подключений</h3>
+
+  <div class="actions-bar">
+    <button class="btn btn--primary" onclick="testOzon()">Проверить Ozon API</button>
+    <button class="btn btn--ghost" onclick="testStripMag()">Проверить StripMag</button>
+  </div>
+  <div id="testResult" class="result-msg" style="display:none;"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function testOzon() {
+  showResult('testResult', 'Проверка Ozon API...', true);
+  try {
+    const res = await fetch('/api/ozon/stats');
+    const data = await res.json();
+    showResult('testResult', 'Ozon API доступен. Статусы: ' + JSON.stringify(data), true);
+  } catch (e) {
+    showResult('testResult', 'Ошибка: ' + e.message, false);
+  }
+}
+
+async function testStripMag() {
+  showResult('testResult', 'Проверка XML-фида StripMag...', true);
+  try {
+    const res = await fetch('/api/sync/test-feed');
+    const data = await res.json();
+    if (data.ok) {
+      showResult('testResult', `Фид доступен: ${data.size_kb} КБ, ${data.offers} товаров`, true);
+    } else {
+      showResult('testResult', 'Ошибка: ' + (data.error || 'недоступен'), false);
+    }
+  } catch (e) {
+    showResult('testResult', 'Ошибка: ' + e.message, false);
+  }
+}
+</script>
+{% endblock %}
