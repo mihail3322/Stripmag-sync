@@ -23,8 +23,16 @@
 </form>
 
 <!-- Results info -->
-<div style="font-size:0.85rem; color:var(--text-muted); margin-bottom:12px;">
-  Страница {{ page }} из {{ total_pages }}
+<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; color:var(--text-muted); margin-bottom:12px;">
+  <span>Показано {{ (page - 1) * page_size + 1 }}–{{ [page * page_size, total] | min }} из {{ total }} товаров</span>
+  <div class="page-size-select">
+    На странице:
+    <select onchange="location.href='?page=1&page_size='+this.value+'&search={{ filter_search }}&category={{ filter_category }}'">
+      {% for s in [25, 50, 100, 200] %}
+      <option value="{{ s }}" {% if s == page_size %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
 </div>
 
 <!-- Table -->
@@ -88,16 +96,46 @@
 
 <!-- Pagination -->
 {% if total_pages > 1 %}
+{% set qs = 'page_size=' ~ page_size ~ '&search=' ~ filter_search ~ '&category=' ~ filter_category %}
 <div class="pagination">
+  {# Prev #}
   {% if page > 1 %}
-  <a href="?page={{ page - 1 }}&search={{ filter_search }}&category={{ filter_category }}"
-     class="btn btn--ghost btn--sm">&larr; Назад</a>
+  <a href="?page={{ page - 1 }}&{{ qs }}" title="Назад">&laquo;</a>
   {% endif %}
-  <span class="pagination__info">{{ page }} / {{ total_pages }}</span>
+
+  {# First page #}
+  {% if page > 3 %}
+  <a href="?page=1&{{ qs }}">1</a>
+  {% endif %}
+  {% if page > 4 %}
+  <span class="pg-ellipsis">…</span>
+  {% endif %}
+
+  {# Pages around current #}
+  {% for p in range([1, page - 2] | max, [total_pages, page + 2] | min + 1) %}
+  <a href="?page={{ p }}&{{ qs }}" class="{% if p == page %}pg-active{% endif %}">{{ p }}</a>
+  {% endfor %}
+
+  {# Last page #}
+  {% if page < total_pages - 3 %}
+  <span class="pg-ellipsis">…</span>
+  {% endif %}
+  {% if page < total_pages - 2 %}
+  <a href="?page={{ total_pages }}&{{ qs }}">{{ total_pages }}</a>
+  {% endif %}
+
+  {# Next #}
   {% if page < total_pages %}
-  <a href="?page={{ page + 1 }}&search={{ filter_search }}&category={{ filter_category }}"
-     class="btn btn--ghost btn--sm">Вперёд &rarr;</a>
+  <a href="?page={{ page + 1 }}&{{ qs }}" title="Вперёд">&raquo;</a>
   {% endif %}
+
+  {# Go to page #}
+  <div class="pg-goto">
+    <span>Стр:</span>
+    <input type="number" min="1" max="{{ total_pages }}" value="{{ page }}"
+           onkeydown="if(event.key==='Enter'){location.href='?page='+this.value+'&{{ qs }}'}"
+           title="Введите номер страницы и нажмите Enter">
+  </div>
 </div>
 {% endif %}
 {% endblock %}
